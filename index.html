@@ -1,0 +1,665 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <title>Hergarten Mitarbeiter-Portal (DEMO)</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; }
+    .tap-card { transition: transform 0.12s ease, box-shadow 0.12s ease; }
+    .tap-card:active { transform: scale(0.985); }
+  </style>
+</head>
+<body class="bg-slate-100 text-slate-800 min-h-screen flex flex-col">
+
+  <!-- TOP HEADER -->
+  <header class="bg-white border-b border-slate-200 sticky top-0 z-30">
+    <div class="max-w-5xl mx-auto px-4 h-16 flex items-center justify-between">
+      <div class="flex items-center gap-3">
+        <div class="w-10 h-10 rounded-xl bg-red-600 text-white font-bold flex items-center justify-center text-lg shadow-sm">
+          HG
+        </div>
+        <div>
+          <div class="font-bold text-slate-900 leading-tight">Hergarten Gruppe</div>
+          <div class="text-xs text-slate-500">Mitarbeiter-Portal <span class="ml-1 px-1.5 py-0.5 bg-amber-100 text-amber-800 rounded font-medium">DEMO</span></div>
+        </div>
+      </div>
+
+      <div id="userHeaderInfo" class="hidden flex items-center gap-3">
+        <div class="text-right hidden sm:block">
+          <div id="headerUserName" class="text-sm font-semibold text-slate-900"></div>
+          <div id="headerUserMeta" class="text-xs text-slate-500"></div>
+        </div>
+        <button onclick="logout()" class="px-3 py-2 text-xs font-semibold text-slate-600 hover:text-red-600 bg-slate-100 hover:bg-red-50 rounded-lg transition">
+          Abmelden
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- MAIN CONTAINER -->
+  <main class="flex-1 max-w-5xl w-full mx-auto px-4 py-6">
+
+    <!-- API URL SETUP BANNER (falls noch nicht gesetzt) -->
+    <div id="apiSetupBox" class="hidden mb-6 bg-white border border-amber-300 rounded-2xl p-5 shadow-sm">
+      <h2 class="font-bold text-slate-900 text-base mb-1">Backend-Verbindung einmalig hinterlegen</h2>
+      <p class="text-sm text-slate-600 mb-3">Füge hier deine Google Apps Script Web-App-URL ein, um die Live-Datenbank zu verbinden:</p>
+      <div class="flex flex-col sm:flex-row gap-2">
+        <input id="apiUrlInput" type="url" placeholder="https://script.google.com/macros/s/.../exec" class="flex-1 px-3.5 py-2.5 border border-slate-300 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-red-500" />
+        <button onclick="saveApiUrl()" class="px-5 py-2.5 bg-slate-900 text-white text-sm font-semibold rounded-xl hover:bg-slate-800">
+          Speichern
+        </button>
+      </div>
+    </div>
+
+    <!-- LOGIN VIEW -->
+    <section id="loginView" class="max-w-md mx-auto mt-6">
+      <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-6 sm:p-8">
+        <div class="mb-6">
+          <h1 class="text-2xl font-bold text-slate-900">Anmeldung</h1>
+          <p class="text-sm text-slate-500 mt-1">Bitte melde dich mit deiner Personalnummer und deiner persönlichen PIN an.</p>
+        </div>
+
+        <form onsubmit="handleLogin(event)" class="space-y-4">
+          <div>
+            <label class="block text-xs font-semibold uppercase tracking-wider text-slate-500 mb-1.5">Personalnummer</label>
+            <input id="loginUserId" type="text" placeholder="z. B. HG1167" required autocomplete="off"
+              class="w-full px-4 py-3.5 text-lg font-semibold uppercase tracking-wide border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-red-600" />
+          </div>
+
+          <div>
+            <label class="block text-xs font-semibold uppercase tracking-wider text-slate-500 mb-1.5">Persönliche PIN</label>
+            <input id="loginPin" type="password" inputmode="numeric" maxlength="6" placeholder="••••" required
+              class="w-full px-4 py-3.5 text-lg font-semibold tracking-widest border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-red-600" />
+          </div>
+
+          <div id="loginError" class="hidden p-3 rounded-xl bg-red-50 border border-red-200 text-red-700 text-sm"></div>
+
+          <button id="loginBtn" type="submit"
+            class="w-full py-3.5 bg-red-600 hover:bg-red-700 text-white font-bold rounded-xl text-base shadow-sm transition">
+            Anmelden
+          </button>
+        </form>
+
+        <!-- Demo Schnell-Ausfüll-Hilfe -->
+        <div class="mt-6 pt-5 border-t border-slate-100">
+          <div class="text-xs font-semibold text-slate-400 uppercase mb-2">Demo-Zugänge (Schnellwahl)</div>
+          <div class="grid grid-cols-2 gap-2 text-xs">
+            <button type="button" onclick="fillDemo('HG1167', '1167')" class="p-2.5 text-left rounded-xl bg-slate-50 hover:bg-slate-100 border border-slate-200">
+              <div class="font-bold text-slate-800">Zentrale / Admin</div>
+              <div class="text-slate-500">HG1167 · PIN 1167</div>
+            </button>
+            <button type="button" onclick="fillDemo('HG2050', '0000')" class="p-2.5 text-left rounded-xl bg-slate-50 hover:bg-slate-100 border border-slate-200">
+              <div class="font-bold text-slate-800">Fahrer-Ansicht</div>
+              <div class="text-slate-500">HG2050 · PIN 0000</div>
+            </button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- APP DASHBOARD VIEW -->
+    <section id="appView" class="hidden space-y-6">
+
+      <!-- NAVIGATION TABS (Touch-freundlich für Tablet & Desktop) -->
+      <div class="flex flex-wrap items-center justify-between gap-3 bg-white p-2 rounded-2xl border border-slate-200 shadow-sm">
+        <div class="flex flex-wrap gap-1.5">
+          <button onclick="switchTab('news')" id="tab-news" class="tab-btn px-4 py-2.5 rounded-xl text-sm font-bold bg-red-600 text-white">
+            Infos & News
+          </button>
+          <button onclick="switchTab('feedback')" id="tab-feedback" class="tab-btn px-4 py-2.5 rounded-xl text-sm font-semibold text-slate-600 hover:bg-slate-100">
+            Idee / Feedback
+          </button>
+          <button onclick="switchTab('belehrungen')" id="tab-belehrungen" class="tab-btn px-4 py-2.5 rounded-xl text-sm font-semibold text-slate-600 hover:bg-slate-100">
+            Belehrungen <span class="ml-1 text-[10px] px-1.5 py-0.5 bg-slate-200 text-slate-600 rounded">Ausbau</span>
+          </button>
+          <button onclick="switchTab('zentrale')" id="tab-zentrale" class="hidden tab-btn px-4 py-2.5 rounded-xl text-sm font-semibold text-slate-600 hover:bg-slate-100">
+            Zentrale (Admin)
+          </button>
+        </div>
+
+        <button onclick="loadDashboardData()" class="px-3 py-2 text-xs font-semibold text-slate-600 hover:text-slate-900 bg-slate-100 rounded-xl flex items-center gap-1.5">
+          <span id="refreshSpinner">↻</span> Aktualisieren
+        </button>
+      </div>
+
+      <!-- TAB 1: INFOS & NEWS -->
+      <div id="panel-news" class="space-y-4">
+        <div class="flex items-center justify-between">
+          <h2 class="text-lg font-bold text-slate-900">Aktuelle Informationen der Zentrale</h2>
+          <span id="newsCount" class="text-xs font-medium text-slate-500"></span>
+        </div>
+        <div id="newsList" class="space-y-3"></div>
+      </div>
+
+      <!-- TAB 2: IDEE / FEEDBACK SENDEN -->
+      <div id="panel-feedback" class="hidden grid grid-cols-1 lg:grid-cols-5 gap-6">
+        <div class="lg:col-span-3 bg-white rounded-2xl border border-slate-200 p-6 shadow-sm">
+          <h2 class="text-lg font-bold text-slate-900 mb-1">Idee oder Feedback an die Zentrale</h2>
+          <p class="text-sm text-slate-500 mb-5">Hast du einen Verbesserungsvorschlag, einen Hinweis zum Fahrzeug oder eine Rückmeldung zur Tour? Schreib uns direkt.</p>
+
+          <form onsubmit="submitFeedback(event)" class="space-y-4">
+            <div>
+              <label class="block text-xs font-semibold uppercase text-slate-500 mb-1.5">Kategorie</label>
+              <div class="grid grid-cols-2 sm:grid-cols-4 gap-2" id="fbCatButtons">
+                <button type="button" onclick="selectFbCat(this, 'Verbesserungsvorschlag')" class="fb-cat active p-2.5 text-xs font-bold rounded-xl border-2 border-red-600 bg-red-50 text-red-700">Idee / Vorschlag</button>
+                <button type="button" onclick="selectFbCat(this, 'Fahrzeug & Technik')" class="fb-cat p-2.5 text-xs font-semibold rounded-xl border border-slate-200 bg-white text-slate-700">Fahrzeug / Technik</button>
+                <button type="button" onclick="selectFbCat(this, 'Tour & Disposition')" class="fb-cat p-2.5 text-xs font-semibold rounded-xl border border-slate-200 bg-white text-slate-700">Tour / Ablauf</button>
+                <button type="button" onclick="selectFbCat(this, 'Sonstiges')" class="fb-cat p-2.5 text-xs font-semibold rounded-xl border border-slate-200 bg-white text-slate-700">Sonstiges</button>
+              </div>
+              <input type="hidden" id="fbCategory" value="Verbesserungsvorschlag" />
+            </div>
+
+            <div>
+              <label class="block text-xs font-semibold uppercase text-slate-500 mb-1.5">Deine Nachricht</label>
+              <textarea id="fbMessage" rows="5" required placeholder="Beschreibe kurz dein Anliegen oder deine Idee..."
+                class="w-full p-3.5 border border-slate-300 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-red-600"></textarea>
+            </div>
+
+            <div id="fbSuccess" class="hidden p-3 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-sm font-medium">
+              Vielen Dank! Deine Nachricht wurde live an die Zentrale übermittelt.
+            </div>
+
+            <button id="fbSubmitBtn" type="submit" class="px-6 py-3 bg-red-600 hover:bg-red-700 text-white font-bold rounded-xl text-sm shadow-sm">
+              Nachricht absenden
+            </button>
+          </form>
+        </div>
+
+        <div class="lg:col-span-2 bg-white rounded-2xl border border-slate-200 p-6 shadow-sm">
+          <h3 class="font-bold text-slate-900 mb-3">Meine bisherigen Meldungen</h3>
+          <div id="myFeedbackList" class="space-y-3 text-sm"></div>
+        </div>
+      </div>
+
+      <!-- TAB 3: BELEHRUNGEN (ROADMAP / AUSBAU-VORSCHAU) -->
+      <div id="panel-belehrungen" class="hidden bg-white rounded-2xl border border-slate-200 p-6 sm:p-8 shadow-sm">
+        <div class="max-w-2xl">
+          <span class="inline-block px-2.5 py-1 bg-blue-50 text-blue-700 text-xs font-bold rounded-lg mb-3">Geplante Ausbaustufe (Phase 2)</span>
+          <h2 class="text-xl font-bold text-slate-900 mb-2">Digitale Fahrer-Belehrungen & Unterzeichnung</h2>
+          <p class="text-sm text-slate-600 mb-6">
+            In der nächsten Ausbaustufe stellt die Zentrale Sicherheits- und Arbeitsanweisungen direkt hier bereit. Der Fahrer liest die Unterweisung auf dem Tablet und unterschreibt digital auf dem Bildschirm.
+          </p>
+
+          <div class="border border-slate-200 rounded-xl p-4 bg-slate-50 space-y-3">
+            <div class="flex items-center justify-between">
+              <div class="font-bold text-sm text-slate-800">Vorschau: Signatur-Modul</div>
+              <span class="text-xs px-2 py-0.5 bg-slate-200 text-slate-700 rounded font-medium">Bereit für Integration</span>
+            </div>
+            <p class="text-xs text-slate-500">Nach Abschluss wird automatisch ein signiertes PDF mit Zeitstempel & Personalnummer zentral im Archiv der Zentrale abgelegt.</p>
+            <div class="h-24 bg-white border-2 border-dashed border-slate-300 rounded-xl flex items-center justify-center text-xs text-slate-400">
+              [ Touch-Signaturfeld für Fahrer-Unterschrift ]
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- TAB 4: ZENTRALE / ADMIN COCKPIT -->
+      <div id="panel-zentrale" class="hidden space-y-6">
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+          
+          <!-- NEUE INFO VERÖFFENTLICHEN -->
+          <div class="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm">
+            <h2 class="text-lg font-bold text-slate-900 mb-1">Neue Information veröffentlichen</h2>
+            <p class="text-xs text-slate-500 mb-4">Erscheint sofort live auf den Tablets aller Mitarbeiter.</p>
+
+            <form onsubmit="submitNews(event)" class="space-y-3.5">
+              <div>
+                <label class="block text-xs font-semibold text-slate-500 uppercase mb-1">Überschrift</label>
+                <input id="newsTitle" type="text" required placeholder="z. B. Wichtige Info zur Tankkarte / Baustelle A46"
+                  class="w-full px-3.5 py-2.5 border border-slate-300 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-red-600" />
+              </div>
+
+              <div class="grid grid-cols-2 gap-3">
+                <div>
+                  <label class="block text-xs font-semibold text-slate-500 uppercase mb-1">Kategorie</label>
+                  <select id="newsCategory" class="w-full px-3 py-2.5 border border-slate-300 rounded-xl text-sm bg-white">
+                    <option value="Allgemein">Allgemein</option>
+                    <option value="Fuhrpark & Technik">Fuhrpark & Technik</option>
+                    <option value="Disposition & Tour">Disposition & Tour</option>
+                    <option value="Sicherheit">Sicherheit</option>
+                  </select>
+                </div>
+                <div class="flex items-end pb-1">
+                  <label class="flex items-center gap-2 cursor-pointer select-none">
+                    <input id="newsImportant" type="checkbox" class="w-4 h-4 accent-red-600 rounded" />
+                    <span class="text-sm font-semibold text-red-600">Als WICHTIG markieren</span>
+                  </label>
+                </div>
+              </div>
+
+              <div>
+                <label class="block text-xs font-semibold text-slate-500 uppercase mb-1">Mitteilungstext</label>
+                <textarea id="newsBody" rows="4" required placeholder="Text für die Mitarbeiter..."
+                  class="w-full p-3.5 border border-slate-300 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-red-600"></textarea>
+              </div>
+
+              <button id="newsSubmitBtn" type="submit" class="w-full py-3 bg-slate-900 hover:bg-slate-800 text-white font-bold rounded-xl text-sm">
+                Info jetzt live senden
+              </button>
+            </form>
+          </div>
+
+          <!-- NEUEN USER ANLEGEN -->
+          <div class="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm flex flex-col justify-between">
+            <div>
+              <h2 class="text-lg font-bold text-slate-900 mb-1">Mitarbeiter-Zugänge verwalten</h2>
+              <p class="text-xs text-slate-500 mb-4">Neuen Zugang mit Personalnummer und PIN anlegen.</p>
+
+              <form onsubmit="submitNewUser(event)" class="space-y-3">
+                <div class="grid grid-cols-2 gap-3">
+                  <div>
+                    <label class="block text-xs font-semibold text-slate-500 uppercase mb-1">Personalnummer</label>
+                    <input id="newUserId" type="text" required placeholder="HG..." class="w-full px-3 py-2 border border-slate-300 rounded-xl text-sm uppercase" />
+                  </div>
+                  <div>
+                    <label class="block text-xs font-semibold text-slate-500 uppercase mb-1">Start-PIN</label>
+                    <input id="newUserPin" type="text" required placeholder="z. B. 4321" class="w-full px-3 py-2 border border-slate-300 rounded-xl text-sm" />
+                  </div>
+                </div>
+
+                <div>
+                  <label class="block text-xs font-semibold text-slate-500 uppercase mb-1">Vor- und Nachname</label>
+                  <input id="newUserName" type="text" required placeholder="Name des Mitarbeiters" class="w-full px-3 py-2 border border-slate-300 rounded-xl text-sm" />
+                </div>
+
+                <div class="grid grid-cols-2 gap-3">
+                  <div>
+                    <label class="block text-xs font-semibold text-slate-500 uppercase mb-1">Rolle</label>
+                    <select id="newUserRole" class="w-full px-3 py-2 border border-slate-300 rounded-xl text-sm bg-white">
+                      <option value="Fahrer">Fahrer / Gewerblich</option>
+                      <option value="Admin">Zentrale (Admin)</option>
+                    </select>
+                  </div>
+                  <div>
+                    <label class="block text-xs font-semibold text-slate-500 uppercase mb-1">Standort</label>
+                    <select id="newUserLocation" class="w-full px-3 py-2 border border-slate-300 rounded-xl text-sm bg-white">
+                      <option value="Neuss-Holzheim">Neuss-Holzheim</option>
+                      <option value="Leipzig">Leipzig</option>
+                    </select>
+                  </div>
+                </div>
+
+                <button id="userSubmitBtn" type="submit" class="w-full py-2.5 bg-red-600 hover:bg-red-700 text-white font-bold rounded-xl text-sm">
+                  Zugang anlegen
+                </button>
+              </form>
+            </div>
+
+            <div class="mt-5 pt-4 border-t border-slate-100">
+              <div class="text-xs font-bold text-slate-500 uppercase mb-2">Aktive Zugänge</div>
+              <div id="adminUserList" class="max-h-36 overflow-y-auto space-y-1.5 text-xs"></div>
+            </div>
+          </div>
+
+        </div>
+
+        <!-- EINGEGANGENE FEEDBACKS IN DER ZENTRALE -->
+        <div class="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm">
+          <div class="flex items-center justify-between mb-4">
+            <div>
+              <h2 class="text-lg font-bold text-slate-900">Eingegangene Ideen & Meldungen der Fahrer</h2>
+              <p class="text-xs text-slate-500">Live-Eingang aus allen Tablets</p>
+            </div>
+            <span id="adminFbCount" class="text-xs font-bold px-2.5 py-1 bg-slate-100 rounded-lg text-slate-700"></span>
+          </div>
+          <div id="adminFeedbackList" class="space-y-3"></div>
+        </div>
+      </div>
+
+    </section>
+  </main>
+
+  <script>
+    // HIER DEINE GOOGLE APPS SCRIPT WEB-APP URL EINTRAGEN (oder über die Oberfläche speichern):
+    const DEFAULT_API_URL = "";
+
+    let API_URL = localStorage.getItem("hg_ma_api_url") || DEFAULT_API_URL;
+    let currentUser = JSON.parse(sessionStorage.getItem("hg_ma_user") || "null");
+
+    window.addEventListener("DOMContentLoaded", () => {
+      if (!API_URL) {
+        document.getElementById("apiSetupBox").classList.remove("hidden");
+      }
+      if (currentUser) {
+        initAppView();
+      }
+    });
+
+    function saveApiUrl() {
+      const val = document.getElementById("apiUrlInput").value.trim();
+      if (!val.startsWith("https://script.google.com/")) {
+        alert("Bitte eine gültige Google Apps Script URL eingeben.");
+        return;
+      }
+      localStorage.setItem("hg_ma_api_url", val);
+      API_URL = val;
+      document.getElementById("apiSetupBox").classList.add("hidden");
+    }
+
+    function fillDemo(id, pin) {
+      document.getElementById("loginUserId").value = id;
+      document.getElementById("loginPin").value = pin;
+    }
+
+    async function apiCall(payload) {
+      if (!API_URL) {
+        document.getElementById("apiSetupBox").classList.remove("hidden");
+        throw new Error("Bitte zuerst die Web-App-URL oben hinterlegen.");
+      }
+      const res = await fetch(API_URL, {
+        method: "POST",
+        body: JSON.stringify(payload)
+      });
+      return await res.json();
+    }
+
+    async function handleLogin(e) {
+      e.preventDefault();
+      const btn = document.getElementById("loginBtn");
+      const errBox = document.getElementById("loginError");
+      errBox.classList.add("hidden");
+      btn.disabled = true;
+      btn.textContent = "Prüfe Zugang...";
+
+      try {
+        const res = await apiCall({
+          action: "login",
+          userId: document.getElementById("loginUserId").value,
+          pin: document.getElementById("loginPin").value
+        });
+
+        if (!res.success) {
+          errBox.textContent = res.message;
+          errBox.classList.remove("hidden");
+        } else {
+          currentUser = res.user;
+          sessionStorage.setItem("hg_ma_user", JSON.stringify(currentUser));
+          initAppView();
+        }
+      } catch (err) {
+        errBox.textContent = err.message;
+        errBox.classList.remove("hidden");
+      } finally {
+        btn.disabled = false;
+        btn.textContent = "Anmelden";
+      }
+    }
+
+    function logout() {
+      sessionStorage.removeItem("hg_ma_user");
+      currentUser = null;
+      document.getElementById("appView").classList.add("hidden");
+      document.getElementById("userHeaderInfo").classList.add("hidden");
+      document.getElementById("loginView").classList.remove("hidden");
+      document.getElementById("loginPin").value = "";
+    }
+
+    function initAppView() {
+      document.getElementById("loginView").classList.add("hidden");
+      document.getElementById("appView").classList.remove("hidden");
+      document.getElementById("userHeaderInfo").classList.remove("hidden");
+
+      document.getElementById("headerUserName").textContent = currentUser.name;
+      document.getElementById("headerUserMeta").textContent = `${currentUser.userId} · ${currentUser.rolle} (${currentUser.standort})`;
+
+      if (currentUser.rolle === "Admin") {
+        document.getElementById("tab-zentrale").classList.remove("hidden");
+      } else {
+        document.getElementById("tab-zentrale").classList.add("hidden");
+      }
+
+      switchTab("news");
+      loadDashboardData();
+    }
+
+    function switchTab(tabName) {
+      ["news", "feedback", "belehrungen", "zentrale"].forEach(name => {
+        document.getElementById("panel-" + name).classList.add("hidden");
+        const btn = document.getElementById("tab-" + name);
+        btn.classList.remove("bg-red-600", "text-white", "font-bold");
+        btn.classList.add("text-slate-600", "font-semibold");
+      });
+
+      document.getElementById("panel-" + tabName).classList.remove("hidden");
+      const activeBtn = document.getElementById("tab-" + tabName);
+      activeBtn.classList.remove("text-slate-600", "font-semibold");
+      activeBtn.classList.add("bg-red-600", "text-white", "font-bold");
+    }
+
+    async function loadDashboardData() {
+      const spinner = document.getElementById("refreshSpinner");
+      spinner.classList.add("animate-spin");
+
+      try {
+        const res = await apiCall({
+          action: "getDashboardData",
+          rolle: currentUser.rolle,
+          userId: currentUser.userId
+        });
+
+        if (res.success) {
+          renderNews(res.news || []);
+          renderFeedback(res.feedback || []);
+          if (currentUser.rolle === "Admin") {
+            renderAdminUsers(res.users || []);
+          }
+        }
+      } catch (err) {
+        console.error(err);
+      } finally {
+        spinner.classList.remove("animate-spin");
+      }
+    }
+
+    function renderNews(news) {
+      document.getElementById("newsCount").textContent = `${news.length} Meldungen`;
+      const container = document.getElementById("newsList");
+
+      if (!news.length) {
+        container.innerHTML = `<div class="bg-white p-6 rounded-2xl border border-slate-200 text-sm text-slate-500">Aktuell liegen keine Meldungen vor.</div>`;
+        return;
+      }
+
+      // Wichtige News nach oben sortieren
+      const sorted = [...news].sort((a, b) => (b.Wichtig === "JA" ? 1 : 0) - (a.Wichtig === "JA" ? 1 : 0));
+
+      container.innerHTML = sorted.map(n => {
+        const isImportant = String(n.Wichtig).toUpperCase() === "JA";
+        return `
+          <article class="bg-white rounded-2xl p-5 border ${isImportant ? 'border-red-300 ring-1 ring-red-100' : 'border-slate-200'} shadow-sm">
+            <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
+              <div class="flex items-center gap-2">
+                ${isImportant ? '<span class="px-2 py-0.5 bg-red-600 text-white text-xs font-bold rounded-md">WICHTIG</span>' : ''}
+                <span class="px-2.5 py-0.5 bg-slate-100 text-slate-700 text-xs font-semibold rounded-md">${escapeHtml(n.Kategorie)}</span>
+              </div>
+              <span class="text-xs text-slate-400">${escapeHtml(n.Datum)} · ${escapeHtml(n.Autor)}</span>
+            </div>
+            <h3 class="text-base font-bold text-slate-900 mb-1.5">${escapeHtml(n.Titel)}</h3>
+            <p class="text-sm text-slate-600 whitespace-pre-line leading-relaxed">${escapeHtml(n.Text)}</p>
+          </article>
+        `;
+      }).join("");
+    }
+
+    function selectFbCat(btn, val) {
+      document.querySelectorAll(".fb-cat").forEach(b => {
+        b.classList.remove("border-2", "border-red-600", "bg-red-50", "text-red-700", "font-bold");
+        b.classList.add("border", "border-slate-200", "bg-white", "text-slate-700", "font-semibold");
+      });
+      btn.classList.remove("border", "border-slate-200", "bg-white", "text-slate-700", "font-semibold");
+      btn.classList.add("border-2", "border-red-600", "bg-red-50", "text-red-700", "font-bold");
+      document.getElementById("fbCategory").value = val;
+    }
+
+    async function submitFeedback(e) {
+      e.preventDefault();
+      const btn = document.getElementById("fbSubmitBtn");
+      btn.disabled = true;
+      btn.textContent = "Wird gesendet...";
+
+      try {
+        const res = await apiCall({
+          action: "addFeedback",
+          userId: currentUser.userId,
+          name: currentUser.name,
+          kategorie: document.getElementById("fbCategory").value,
+          nachricht: document.getElementById("fbMessage").value
+        });
+
+        if (res.success) {
+          document.getElementById("fbMessage").value = "";
+          const ok = document.getElementById("fbSuccess");
+          ok.classList.remove("hidden");
+          setTimeout(() => ok.classList.add("hidden"), 4000);
+          loadDashboardData();
+        }
+      } finally {
+        btn.disabled = false;
+        btn.textContent = "Nachricht absenden";
+      }
+    }
+
+    function renderFeedback(items) {
+      // Fahrer-Ansicht: eigene Meldungen
+      const myContainer = document.getElementById("myFeedbackList");
+      if (!items.length) {
+        myContainer.innerHTML = `<div class="text-slate-400 text-xs">Du hast noch keine Meldungen gesendet.</div>`;
+      } else {
+        myContainer.innerHTML = items.map(f => `
+          <div class="p-3 rounded-xl bg-slate-50 border border-slate-200">
+            <div class="flex items-center justify-between text-xs mb-1">
+              <span class="font-bold text-slate-700">${escapeHtml(f.Kategorie)}</span>
+              <span class="px-2 py-0.5 rounded bg-white border border-slate-200 font-semibold text-slate-600">${escapeHtml(f.Status)}</span>
+            </div>
+            <p class="text-xs text-slate-600 line-clamp-3">${escapeHtml(f.Nachricht)}</p>
+            <div class="text-[11px] text-slate-400 mt-1">${escapeHtml(f.Datum)}</div>
+          </div>
+        `).join("");
+      }
+
+      // Admin-Ansicht: alle Meldungen
+      if (currentUser.rolle === "Admin") {
+        document.getElementById("adminFbCount").textContent = `${items.length} Einträge`;
+        const adminContainer = document.getElementById("adminFeedbackList");
+        if (!items.length) {
+          adminContainer.innerHTML = `<div class="text-sm text-slate-500">Noch keine Fahrer-Meldungen eingegangen.</div>`;
+          return;
+        }
+        adminContainer.innerHTML = items.map(f => `
+          <div class="p-4 rounded-xl border border-slate-200 bg-slate-50 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+            <div class="space-y-1">
+              <div class="flex flex-wrap items-center gap-2">
+                <span class="font-bold text-sm text-slate-900">${escapeHtml(f.Name)} (${escapeHtml(f.UserID)})</span>
+                <span class="px-2 py-0.5 text-xs font-semibold bg-white border border-slate-200 rounded">${escapeHtml(f.Kategorie)}</span>
+                <span class="text-xs text-slate-400">${escapeHtml(f.Datum)}</span>
+              </div>
+              <p class="text-sm text-slate-700 whitespace-pre-line">${escapeHtml(f.Nachricht)}</p>
+            </div>
+            <div class="shrink-0">
+              <select onchange="changeFeedbackStatus('${f.FeedbackID}', this.value)" class="px-3 py-2 text-xs font-bold rounded-xl border border-slate-300 bg-white">
+                <option value="Neu" ${f.Status === 'Neu' ? 'selected' : ''}>Neu</option>
+                <option value="In Bearbeitung" ${f.Status === 'In Bearbeitung' ? 'selected' : ''}>In Bearbeitung</option>
+                <option value="Erledigt" ${f.Status === 'Erledigt' ? 'selected' : ''}>Erledigt</option>
+              </select>
+            </div>
+          </div>
+        `).join("");
+      }
+    }
+
+    async function changeFeedbackStatus(feedbackId, status) {
+      await apiCall({
+        action: "updateFeedbackStatus",
+        feedbackId,
+        status
+      });
+      loadDashboardData();
+    }
+
+    async function submitNews(e) {
+      e.preventDefault();
+      const btn = document.getElementById("newsSubmitBtn");
+      btn.disabled = true;
+      btn.textContent = "Veröffentliche...";
+
+      try {
+        const res = await apiCall({
+          action: "addNews",
+          titel: document.getElementById("newsTitle").value,
+          kategorie: document.getElementById("newsCategory").value,
+          text: document.getElementById("newsBody").value,
+          autor: currentUser.name,
+          wichtig: document.getElementById("newsImportant").checked
+        });
+
+        if (res.success) {
+          document.getElementById("newsTitle").value = "";
+          document.getElementById("newsBody").value = "";
+          document.getElementById("newsImportant").checked = false;
+          switchTab("news");
+          loadDashboardData();
+        }
+      } finally {
+        btn.disabled = false;
+        btn.textContent = "Info jetzt live senden";
+      }
+    }
+
+    async function submitNewUser(e) {
+      e.preventDefault();
+      const btn = document.getElementById("userSubmitBtn");
+      btn.disabled = true;
+      btn.textContent = "Speichere...";
+
+      try {
+        const res = await apiCall({
+          action: "addUser",
+          userId: document.getElementById("newUserId").value,
+          pin: document.getElementById("newUserPin").value,
+          name: document.getElementById("newUserName").value,
+          rolle: document.getElementById("newUserRole").value,
+          standort: document.getElementById("newUserLocation").value
+        });
+
+        if (!res.success) {
+          alert(res.message);
+        } else {
+          document.getElementById("newUserId").value = "";
+          document.getElementById("newUserPin").value = "";
+          document.getElementById("newUserName").value = "";
+          loadDashboardData();
+        }
+      } finally {
+        btn.disabled = false;
+        btn.textContent = "Zugang anlegen";
+      }
+    }
+
+    function renderAdminUsers(users) {
+      const list = document.getElementById("adminUserList");
+      list.innerHTML = users.map(u => `
+        <div class="flex items-center justify-between py-1.5 px-2.5 bg-slate-50 rounded-lg border border-slate-200">
+          <div>
+            <span class="font-bold text-slate-800">${escapeHtml(u.UserID)}</span> · ${escapeHtml(u.Name)}
+          </div>
+          <div class="text-slate-500">
+            PIN: <span class="font-mono font-bold">${escapeHtml(u.PIN)}</span> · ${escapeHtml(u.Rolle)}
+          </div>
+        </div>
+      `).join("");
+    }
+
+    function escapeHtml(str) {
+      return String(str ?? "")
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;");
+    }
+  </script>
+</body>
+</html>
